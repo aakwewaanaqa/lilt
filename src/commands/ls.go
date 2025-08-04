@@ -13,7 +13,7 @@ var (
 	f          = false
 	d          = false
 	ignoreFile = ""
-	mode       = fnmatch.FNM_PATHNAME | fnmatch.FNM_LEADING_DIR
+	mode       = fnmatch.FNM_PATHNAME
 )
 
 func ls() {
@@ -36,6 +36,7 @@ func ls() {
 		for scanner.Scan() {
 			line := scanner.Text()
 			trimmed := strings.TrimLeft(line, " ")
+			trimmed = strings.TrimRight(trimmed, " ")
 			if trimmed[0] == '#' {
 				continue
 			}
@@ -68,18 +69,18 @@ func ls() {
 		}
 
 		if len(patterns) > 0 {
-			isIn := true
+			shouldPrint := true
 
 			for _, pattern := range patterns {
 				matched := fnmatch.Match(pattern, absDir, mode)
 				if matched {
-					isIn = false
+					shouldPrint = false
 					break
 				}
 			}
 
-			if isIn {
-				println(absDir)
+			if !shouldPrint {
+				continue
 			}
 		}
 
