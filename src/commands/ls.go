@@ -3,24 +3,37 @@ package commands
 import (
 	"bufio"
 	"flag"
-	"github.com/danwakefield/fnmatch"
+	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
+
+	"github.com/danwakefield/fnmatch"
 )
 
 var (
 	f          = false
 	d          = false
+	r          = false
 	ignoreFile = ""
-	mode       = fnmatch.FNM_PATHNAME
+	mode       = fnmatch.FNM_LEADING_DIR
 )
 
-func ls() {
-	patterns := make([]string, 0)
+func lsInDir(wDir string) {
+	var (
+		patterns = make([]string, 0)
+		dirs     []os.DirEntry
+		err      error
+	)
 
 	if ignoreFile != "" {
-		file, err := os.Open(ignoreFile)
+		var (
+			file    *os.File
+			scanner *bufio.Scanner
+		)
+
+		file, err = os.Open(ignoreFile)
 		if err != nil {
 			panic(err)
 		}
@@ -32,21 +45,20 @@ func ls() {
 			}
 		}(file)
 
-		scanner := bufio.NewScanner(file)
+		scanner = bufio.NewScanner(file)
 		for scanner.Scan() {
-			line := scanner.Text()
-			trimmed := strings.TrimLeft(line, " ")
-			trimmed = strings.TrimRight(trimmed, " ")
-			if trimmed[0] == '#' {
+			line := strings.TrimSpace(scanner.Text())
+			if line[0] == '#' {
 				continue
 			}
 
-			patterns = append(patterns, trimmed)
+			patterns = append(patterns, line)
 		}
 	}
 
-	dirs, err := os.ReadDir(".")
+	dirs, err = os.ReadDir(wDir)
 	if err != nil {
+		fmt.Println(wDir, err)
 		panic(err)
 	}
 
@@ -56,14 +68,22 @@ func ls() {
 
 	for _, dir := range dirs {
 
-		if !f && !dir.IsDir() {
-			continue
-		}
-		if !d && dir.IsDir() {
-			continue
+		if dir.IsDir() {
+			if r {
+				lsInDir(path.Join(wDir, dir.Name()))
+			}
+
+			if !d {
+				continue
+			}
+		} else {
+			if !f {
+				continue
+			}
 		}
 
-		absDir, err := filepath.Abs(dir.Name())
+		var absDir string
+		absDir, err = filepath.Abs(dir.Name())
 		if err != nil {
 			panic(err)
 		}
@@ -72,8 +92,7 @@ func ls() {
 			shouldPrint := true
 
 			for _, pattern := range patterns {
-				matched := fnmatch.Match(pattern, absDir, mode)
-				if matched {
+				if fnmatch.Match(pattern, absDir, mode) {
 					shouldPrint = false
 					break
 				}
@@ -84,14 +103,22 @@ func ls() {
 			}
 		}
 
-		println(absDir)
+		_, err = Out.Write([]byte(absDir + "\n"))
+		if err != nil {
+			panic(err)
+		}
 	}
+}
+
+func ls() {
+	lsInDir(".")
 }
 
 func LsCmd() (set *flag.FlagSet, cmd func()) {
 	set = flag.NewFlagSet("ls", flag.ExitOnError)
 	set.BoolVar(&f, "f", false, "f for listing file")
 	set.BoolVar(&d, "d", false, "d for listing directory")
+	set.BoolVar(&r, "R", false, "R for recursively")
 	set.StringVar(&ignoreFile, "ignore-file", "", "ignore file like .gitignore")
 
 	cmd = ls

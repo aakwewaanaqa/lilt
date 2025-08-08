@@ -6,14 +6,21 @@ import (
 )
 
 func main() {
-	ls, lsFunc := commands.LsCmd()
+	var err error
+
+	ls, lsCmd := commands.LsCmd()
 
 	switch os.Args[1] {
 	case "ls":
-		err := ls.Parse(os.Args[2:])
-		if err != nil {
+		if err = ls.Parse(os.Args[2:]); err != nil {
 			panic(err)
+			return
 		}
-		lsFunc()
+		lsCmd()
+	}
+
+	_, err = commands.Out.Flush()
+	if err != nil {
+		panic(err)
 	}
 }

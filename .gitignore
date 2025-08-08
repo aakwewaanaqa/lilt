@@ -1,2 +1,4 @@
 *.env
-lilt
+**/publish
+**/bin
+**/obj
