@@ -3,7 +3,6 @@ package commands
 import (
 	"bufio"
 	"flag"
-	"fmt"
 	"os"
 	"path"
 	"path/filepath"
@@ -58,8 +57,7 @@ func lsInDir(wDir string) {
 
 	dirs, err = os.ReadDir(wDir)
 	if err != nil {
-		fmt.Println(wDir, err)
-		panic(err)
+		return
 	}
 
 	if !d && !f {
